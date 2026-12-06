@@ -1,0 +1,51 @@
+# KnowledgeOS local infrastructure.
+#
+# Isolation notes (important):
+#   - The Compose project is named "knowledgeos", so every container, network and
+#     volume is prefixed with knowledgeos_ and cannot collide with other projects.
+#   - Host ports 5436 / 6382 were chosen after inspecting `ss -ltnp`: 5432-5435 and
+#     6379-6381 are already used by other local services.
+#   - Services bind to 127.0.0.1 only; nothing is exposed to the LAN.
+
+name: knowledgeos
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: knowledgeos-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-knowledgeos}
+      POSTGRES_USER: ${POSTGRES_USER:-knowledgeos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-knowledgeos_dev_password}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - knowledgeos_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-knowledgeos} -d ${POSTGRES_DB:-knowledgeos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: knowledgeos-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6382:6379"
+    volumes:
+      - knowledgeos_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  knowledgeos_pgdata:
+    name: knowledgeos_pgdata
+  knowledgeos_redisdata:
+    name: knowledgeos_redisdata

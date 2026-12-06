@@ -1,0 +1,95 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Django: runserver (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/manage.py",
+      "args": ["runserver", "127.0.0.1:8000", "--noreload"],
+      "cwd": "${workspaceFolder}/backend",
+      "django": true,
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "DJANGO_SETTINGS_MODULE": "config.settings.dev"
+      }
+    },
+    {
+      "name": "Django: debug current test file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-vv", "-s"],
+      "cwd": "${workspaceFolder}/backend",
+      "justMyCode": true,
+      "env": {
+        "DJANGO_SETTINGS_MODULE": "config.settings.test"
+      }
+    },
+    {
+      "name": "Django: debug all tests",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests", "-vv", "-s"],
+      "cwd": "${workspaceFolder}/backend",
+      "justMyCode": true,
+      "env": {
+        "DJANGO_SETTINGS_MODULE": "config.settings.test"
+      }
+    },
+    {
+      "name": "Django: management command",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/manage.py",
+      "args": ["${input:managementCommand}"],
+      "cwd": "${workspaceFolder}/backend",
+      "django": true,
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "DJANGO_SETTINGS_MODULE": "config.settings.dev"
+      }
+    },
+    {
+      "name": "Frontend: Chrome (Vite)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "sourceMaps": true,
+      "sourceMapPathOverrides": {
+        "/src/*": "${workspaceFolder}/frontend/src/*",
+        "/@fs/*": "${workspaceFolder}/*"
+      }
+    },
+    {
+      "name": "Attach: debugpy (port 5678)",
+      "type": "debugpy",
+      "request": "attach",
+      "connect": {
+        "host": "127.0.0.1",
+        "port": 5678
+      },
+      "justMyCode": true,
+      "subProcess": true
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack: Django + Chrome",
+      "configurations": ["Django: runserver (debug)", "Frontend: Chrome (Vite)"],
+      "stopAll": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "managementCommand",
+      "type": "promptString",
+      "description": "Arguments for manage.py (single command, e.g. migrate, shell, createsuperuser)",
+      "default": "shell"
+    }
+  ]
+}
