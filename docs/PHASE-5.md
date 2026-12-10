@@ -179,6 +179,17 @@ For a public deployment, put a reverse proxy or load balancer with a certificate
 
 ---
 
+## Performance
+
+- **Indexes:** HNSW cosine index for vectors, GIN index on the generated `content_tsv`, composite indexes on workspace membership, query history, feedback, evaluation, agent and audit reads.
+- **Caching:** Redis holds DRF throttle counters; no answer or retrieval result is cached, because stale evidence is worse than a repeated query.
+- **Async work:** ingestion, conversation summaries, briefs, reports and agent runs execute in Celery, so HTTP requests do not block on provider latency.
+- **Bounded prompts:** context is capped by characters, research by map batches and evidence markers, and the agent by query/evidence/output limits.
+- **Pagination:** list endpoints paginate (20 default, 100 max); the analytics window is aggregated in the database rather than in Python rows.
+- **Not implemented:** streaming responses, response caching, query-plan profiling under production load, and a reranker. These are documented limitations, not hidden claims.
+
+---
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes and pull requests:
@@ -193,6 +204,8 @@ For a public deployment, put a reverse proxy or load balancer with a certificate
 **Frontend:** Node 22, `npm ci`, `npm run build` (TypeScript check + Vite production build).
 
 The workflow uses CI-only placeholder secrets and the test settings; no real provider key is required because tests use deterministic embeddings and mocked providers.
+
+`.github/dependabot.yml` opens weekly grouped update PRs for Python, npm, Docker images and GitHub Actions. That is the dependency-review mechanism; it is not a substitute for reviewing changelogs or running a vulnerability scanner.
 
 ---
 
