@@ -16,7 +16,7 @@ Everything below is configured in `.vscode/` and committed to the repository.
 | **Django: management command** | Prompts for a single `manage.py` argument (`shell`, `migrate`, `createsuperuser`, …) |
 | **Frontend: Chrome (Vite)** | Opens a debuggable Chrome against the Vite dev server at `127.0.0.1:5173` |
 | **Full stack: Django + Chrome** | Launches the Django debugger and Chrome together |
-| **Attach: debugpy (port 5678)** | Attaches to any process started with `python -m debugpy --listen 5678` (useful for Celery in Phase 2) |
+| **Attach: debugpy (port 5678)** | Attaches to any process started with `python -m debugpy --listen 5678` (used for Celery and scripts) |
 
 There are also tasks in `.vscode/tasks.json` (`infra: docker up`, `frontend: vite dev`, `backend: runserver`, `backend: tests`) available via **Terminal → Run Task**.
 
@@ -154,7 +154,7 @@ Do not run two Django servers at once. If the compound reports `Address already 
 
 ---
 
-## Attaching to a process (Celery, scripts, Phase 2)
+## Attaching to a process (Celery, scripts)
 
 The **Attach: debugpy (port 5678)** configuration connects to any Python process started with `debugpy`. This is how you will debug Celery workers, which run outside the HTTP server:
 
@@ -164,7 +164,9 @@ uv run python -m debugpy --listen 127.0.0.1:5678 --wait-for-client \
   -m celery -A config worker -l info
 ```
 
-`--wait-for-client` pauses startup until you choose **Attach: debugpy (port 5678)** and press F5. Celery is wired but has no tasks in Phase 1, so this becomes useful in Phase 2.
+`--wait-for-client` pauses startup until you choose **Attach: debugpy (port 5678)** and press F5. The worker registers `apps.documents.tasks.ingest_document`, `apps.conversations.refresh_conversation_summary`, `apps.research.tasks.generate_document_brief_task` and `apps.research.tasks.generate_research_report_task`, so this is how you step through extraction, chunking, embedding, summaries and map-reduce generation in a real worker. Use `--concurrency=1` when debugging so the breakpoint lands in a known process.
+
+For research generation, useful breakpoints are `apps/research/generation.py` inside the batch loop (inspect `batch`, `marker_chunks`) and inside `EvidenceIndex.remap` (inspect the global marker assignment). To debug the async path without a worker, run the tests (`config.settings.test` uses eager Celery) — but remember that eager mode does not exercise broker delivery or retry timing.
 
 The same pattern works for management commands and scripts that should not be launched from `manage.py`.
 
@@ -195,6 +197,11 @@ The same principles apply; only the UI differs.
 | 403 on direct API calls | Session + CSRF. Use the SPA at `:5173`, or fetch `/api/v1/auth/csrf/` and send `X-CSRFToken`. |
 | Test database errors | PostgreSQL must be healthy: `docker compose ps`, port `5436`. |
 | Attach times out | The process was started with `--wait-for-client` before you attached. Start the Attach configuration first, then the process. |
+| Brief/report stuck on `queued` | No worker is consuming the queue. Start `uv run celery -A config worker -l info` and check it connects to Redis on port 6382. |
+| Research generation fails with a rate-limit message | The free-tier provider throttled a map/reduce call after bounded retries. Wait for the window and regenerate; the failure is persisted with a safe message, not hidden. |
+| Chat turn returns `409` | The previous user question has no answer yet (a turn is still in flight, or a worker failed between persistence steps). Reload the thread; the failed assistant message is stored. |
+| A citation marker is not clickable | It was removed by server-side validation, or it belongs to an older artifact whose evidence list changed. Only markers present in the citation list are interactive. |
+| Summary tab never appears in chat | Summaries trigger after the unsummarized count exceeds the recent window plus `CONVERSATION_SUMMARY_TRIGGER_EXTRA` (default 12). Short threads use the recent window only. |
 
 ---
 

@@ -9,6 +9,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.models import AuditEvent, record_event
+from apps.common.throttling import UploadRateThrottle
 from apps.workspaces.selectors import get_workspace_for_user, user_can_edit
 
 from . import services
@@ -25,6 +27,11 @@ class WorkspaceDocumentListCreateView(generics.ListCreateAPIView):
 
     serializer_class = DocumentSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [UploadRateThrottle()]
+        return []
 
     def get_workspace(self):
         workspace = get_workspace_for_user(self.request.user, self.kwargs["workspace_id"])
@@ -52,6 +59,19 @@ class WorkspaceDocumentListCreateView(generics.ListCreateAPIView):
         document = services.upload_document(
             workspace=workspace, user=request.user, file=payload.validated_data["file"]
         )
+        record_event(
+            workspace=workspace,
+            actor=request.user,
+            action=AuditEvent.Action.DOCUMENT_UPLOADED,
+            target_type="document",
+            target_id=document.id,
+            metadata={
+                "filename": document.original_filename,
+                "size_bytes": document.size_bytes,
+                "mime_type": document.mime_type,
+            },
+            request=request,
+        )
         return Response(DocumentSerializer(document).data, status=status.HTTP_201_CREATED)
 
 
@@ -66,6 +86,15 @@ class DocumentDetailView(generics.RetrieveDestroyAPIView):
     def perform_destroy(self, instance):
         if not user_can_edit(self.request.user, instance.workspace):
             raise PermissionDenied("Editor access is required to delete documents.")
+        record_event(
+            workspace=instance.workspace,
+            actor=self.request.user,
+            action=AuditEvent.Action.DOCUMENT_DELETED,
+            target_type="document",
+            target_id=instance.id,
+            metadata={"filename": instance.original_filename},
+            request=self.request,
+        )
         services.delete_document(instance)
 
 
@@ -86,6 +115,15 @@ class DocumentDownloadView(APIView):
             )
             raise Http404("The stored file is missing.")
 
+        record_event(
+            workspace=document.workspace,
+            actor=request.user,
+            action=AuditEvent.Action.DOCUMENT_DOWNLOADED,
+            target_type="document",
+            target_id=document.id,
+            metadata={"filename": document.original_filename},
+            request=request,
+        )
         response = FileResponse(
             open(document_storage.path(document.storage_key), "rb"),
             as_attachment=True,

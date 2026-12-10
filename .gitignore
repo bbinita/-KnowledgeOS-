@@ -11,11 +11,18 @@ htmlcov/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Django
 media/
 staticfiles/
 db.sqlite3
+
+# Local model cache (fastembed / Hugging Face downloads)
+.cache/
+
+# Local database/media backups from scripts/backup.sh
+backups/
 
 # Node
 node_modules/

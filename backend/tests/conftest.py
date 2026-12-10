@@ -71,3 +71,34 @@ def text_file():
 
     content = b"# Lecture notes\n\nSupervised learning uses labelled examples.\n"
     return SimpleUploadedFile("notes.md", content, content_type="text/markdown")
+
+
+@pytest.fixture
+def document_factory(db):
+    """Upload and (optionally) ingest a real text document.
+
+    Text is real content chosen by the test; nothing here bypasses validation,
+    storage or the ingestion pipeline.
+    """
+
+    def make(
+        *,
+        workspace,
+        user,
+        text: str,
+        filename: str = "notes.md",
+        ingest: bool = True,
+        content_type: str = "text/markdown",
+    ):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.documents.ingestion.pipeline import ingest_document_now
+        from apps.documents.services import upload_document
+
+        upload = SimpleUploadedFile(filename, text.encode("utf-8"), content_type=content_type)
+        document = upload_document(workspace=workspace, user=user, file=upload)
+        if ingest:
+            document = ingest_document_now(str(document.id), force=True)
+        return document
+
+    return make

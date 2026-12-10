@@ -12,8 +12,16 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "display_name", "date_joined"]
-        read_only_fields = ["id", "email", "display_name", "date_joined"]
+        fields = [
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "display_name",
+            "is_staff",
+            "date_joined",
+        ]
+        read_only_fields = ["id", "email", "display_name", "is_staff", "date_joined"]
 
 
 class RegisterSerializer(serializers.Serializer):

@@ -1,11 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  BarChart3,
+  BrainCircuit,
   CalendarDays,
   FileText,
   FolderOpen,
+  Layers,
+  MessageSquare,
   Pencil,
+  ScrollText,
   Search,
+  Sparkles,
   Trash2,
   UploadCloud,
   Users,
@@ -64,6 +70,16 @@ export function WorkspaceDetailPage() {
       api.documents(workspaceId as string, { page, search, status }),
     enabled: Boolean(workspaceId) && Boolean(workspaceQuery.data),
     placeholderData: (previous) => previous,
+    // Ingestion is asynchronous. Poll only while a document is still moving
+    // through the pipeline, then stop so an idle page makes no requests.
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data) return false;
+      const processing = data.results.some(
+        (document) => document.status !== "ready" && document.status !== "failed",
+      );
+      return processing ? 2500 : false;
+    },
   });
 
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -158,6 +174,50 @@ export function WorkspaceDetailPage() {
         }
         actions={
           <>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/workspaces/${workspace.id}/chat`)}
+            >
+              <MessageSquare className="h-4 w-4" />
+              Chat
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/workspaces/${workspace.id}/research`)}
+            >
+              <Layers className="h-4 w-4" />
+              Research
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/workspaces/${workspace.id}/ask`)}
+            >
+              <Sparkles className="h-4 w-4" />
+              Ask
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/workspaces/${workspace.id}/agent`)}
+            >
+              <BrainCircuit className="h-4 w-4" />
+              Agent
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/workspaces/${workspace.id}/analytics`)}
+            >
+              <BarChart3 className="h-4 w-4" />
+              Analytics
+            </Button>
+            {isOwner ? (
+              <Button
+                variant="ghost"
+                onClick={() => navigate(`/workspaces/${workspace.id}/audit`)}
+              >
+                <ScrollText className="h-4 w-4" />
+                Audit
+              </Button>
+            ) : null}
             {canEdit ? (
               <Button onClick={() => setUploadOpen(true)}>
                 <UploadCloud className="h-4 w-4" />
@@ -242,6 +302,10 @@ export function WorkspaceDetailPage() {
           >
             <option value="">All statuses</option>
             <option value="uploaded">Uploaded</option>
+            <option value="queued">Queued</option>
+            <option value="extracting">Extracting</option>
+            <option value="chunking">Chunking</option>
+            <option value="embedding">Embedding</option>
             <option value="ready">Ready</option>
             <option value="failed">Failed</option>
           </Select>

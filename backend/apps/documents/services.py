@@ -3,6 +3,7 @@ import logging
 from pathlib import Path
 
 from django.db import IntegrityError, transaction
+from django.db.models import Sum
 from rest_framework.exceptions import ValidationError
 
 from apps.common.exceptions import Conflict
@@ -12,6 +13,46 @@ from .storage import document_storage
 from .validators import UploadValidationError, validate_upload
 
 logger = logging.getLogger("apps.documents")
+
+
+def _enforce_workspace_quota(workspace, incoming_bytes: int) -> None:
+    """Reject an upload that would exceed the workspace's document/storage cap.
+
+    The check runs before checksumming or writing to disk, so a rejected file
+    costs nothing beyond reading its metadata. Limits are configuration, not
+    hard-coded policy: a self-hosted deployment can raise them.
+    """
+    from django.conf import settings
+
+    max_documents = settings.WORKSPACE_MAX_DOCUMENTS
+    if max_documents:
+        current = Document.objects.filter(workspace=workspace).count()
+        if current >= max_documents:
+            raise ValidationError(
+                {
+                    "file": [
+                        f"This workspace has reached its limit of {max_documents} documents. "
+                        "Delete a document or ask the workspace owner to raise the limit."
+                    ]
+                }
+            )
+
+    max_storage_mb = settings.WORKSPACE_MAX_STORAGE_MB
+    if max_storage_mb:
+        used = (
+            Document.objects.filter(workspace=workspace).aggregate(total=Sum("size_bytes"))["total"]
+            or 0
+        )
+        limit_bytes = max_storage_mb * 1024 * 1024
+        if used + incoming_bytes > limit_bytes:
+            raise ValidationError(
+                {
+                    "file": [
+                        f"This upload would exceed the workspace storage limit of "
+                        f"{max_storage_mb} MB. Delete documents or raise the limit."
+                    ]
+                }
+            )
 
 
 def sha256_of(file) -> str:
@@ -33,6 +74,8 @@ def upload_document(*, workspace, user, file) -> Document:
         mime_type = validate_upload(file)
     except UploadValidationError as exc:
         raise ValidationError({"file": [exc.message]}) from exc
+
+    _enforce_workspace_quota(workspace, file.size)
 
     checksum = sha256_of(file)
     existing = (
@@ -73,6 +116,13 @@ def upload_document(*, workspace, user, file) -> Document:
         document_storage.delete(storage_key)
         raise
 
+    # Imported here to avoid a circular import at module load time (tasks import
+    # the pipeline, which imports this app's models).
+    from .tasks import enqueue_ingestion
+
+    enqueue_ingestion(document.id)
+    document.refresh_from_db(fields=["status"])
+
     logger.info(
         "document.uploaded",
         extra={
@@ -80,6 +130,7 @@ def upload_document(*, workspace, user, file) -> Document:
             "workspace_id": str(workspace.id),
             "size_bytes": document.size_bytes,
             "mime_type": document.mime_type,
+            "ingestion_status": document.status,
         },
     )
     return document
