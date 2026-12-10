@@ -54,7 +54,7 @@ PostgreSQL 17 + pgvector        Local document storage (authorized downloads onl
 Celery worker ── Redis broker ── ingestion, summaries, briefs, reports, agent runs
 ```
 
-Detailed design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Schema: [docs/DATABASE.md](docs/DATABASE.md) · API: [docs/API.md](docs/API.md) · RAG explained: [docs/RAG.md](docs/RAG.md) · Research pipelines: [docs/RESEARCH.md](docs/RESEARCH.md) · Evaluation: [docs/PHASE-4.md](docs/PHASE-4.md) · Hardening and deployment: [docs/PHASE-5.md](docs/PHASE-5.md) · Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) · Debugging: [docs/DEBUGGING.md](docs/DEBUGGING.md)
+Long-form design documentation (architecture, schema, API reference, RAG and research internals, decisions, phase logs, debugging) is kept outside this repository in `~/Documents/KnowledgeOS-docs`.
 
 ---
 
@@ -133,7 +133,7 @@ cp .env.production.example .env.production
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-This is a separate Compose project (`knowledgeos-prod`) with private PostgreSQL/Redis, gunicorn + WhiteNoise, a Celery worker, and nginx on **http://127.0.0.1:8080**. TLS is expected in front of it. Deployment details, backups and CI are in [docs/PHASE-5.md](docs/PHASE-5.md).
+This is a separate Compose project (`knowledgeos-prod`) with private PostgreSQL/Redis, gunicorn + WhiteNoise, a Celery worker, and nginx on **http://127.0.0.1:8080**. TLS is expected in front of it. Deployment details, backups and CI are in `PHASE-5.md` in the external docs folder.
 
 ---
 
@@ -146,7 +146,7 @@ This is a separate Compose project (`knowledgeos-prod`) with private PostgreSQL/
 5. **Validate** — citation markers that do not map to a retrieved chunk are removed. If nothing valid remains, the answer becomes "insufficient evidence" rather than an uncited claim.
 6. **Record** — question, answer, status, model, token usage, latency and per-chunk retrieval metadata are persisted for feedback, analytics and evaluation.
 
-Full explanation: [docs/RAG.md](docs/RAG.md).
+Full explanation: `RAG.md` in the external docs folder.
 
 ## How a chat follow-up works
 
@@ -156,7 +156,7 @@ Full explanation: [docs/RAG.md](docs/RAG.md).
 4. Older turns are folded into the summary asynchronously once the thread outgrows the recent window.
 5. Briefs and reports use the same marker validator but a bounded map-reduce pipeline for long or multiple documents.
 
-Full explanation: [docs/RESEARCH.md](docs/RESEARCH.md).
+Full explanation: `RESEARCH.md` in the external docs folder.
 
 ## How the research agent works
 
@@ -168,7 +168,7 @@ Full explanation: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 A run therefore makes at most two provider calls, and every intermediate step is stored for review.
 
-Full explanation: [docs/PHASE-5.md](docs/PHASE-5.md).
+Full explanation: `PHASE-5.md` in the external docs folder.
 
 ---
 
@@ -184,7 +184,7 @@ Stored run `e2e734db-72ff-45ba-a362-af57a05ace42` (11 questions, 4 documents, to
 
 Answer pass: 11/11 answered, 0 failed, faithfulness 1.000, relevance 1.000, completeness 0.918, citation support 1.000, citation precision 0.970.
 
-This is a **regression smoke set**, not a benchmark: four clean documents, eleven easy questions, no unanswerable cases. The judge shares the generator's provider. Full methodology and limitations: [docs/PHASE-4.md](docs/PHASE-4.md).
+This is a **regression smoke set**, not a benchmark: four clean documents, eleven easy questions, no unanswerable cases. The judge shares the generator's provider. Full methodology and limitations: `PHASE-4.md` in the external docs folder.
 
 ---
 
@@ -231,7 +231,7 @@ VS Code configurations are committed in `.vscode/`:
 
 Open **Run and Debug** (`Ctrl+Shift+D`), choose a configuration and press **F5**. The debug server uses `--noreload` so breakpoints are actually hit; stop any terminal `runserver` first.
 
-Full walkthrough, breakpoint recipes and troubleshooting: [docs/DEBUGGING.md](docs/DEBUGGING.md).
+Full walkthrough, breakpoint recipes and troubleshooting: `DEBUGGING.md` in the external docs folder.
 
 ---
 
@@ -261,8 +261,6 @@ knowledge/
 │   ├── context/                # auth, theme, toasts
 │   ├── pages/                  # dashboard, workspaces, ask, chat, agent, analytics, audit, quality, research, settings, auth
 │   └── lib/                    # API client, query client, utilities
-├── docs/                       # architecture, schema, API, RAG, research, decisions, phase logs
-├── docs/evaluation/            # hand-checked retrieval dataset
 ├── scripts/smoke_test.sh       # end-to-end HTTP flow
 ├── scripts/backup.sh           # PostgreSQL + media backup
 ├── .github/workflows/ci.yml    # backend tests/lint + frontend build
@@ -338,4 +336,4 @@ The full list, with comments, is in `.env.example`. Secrets live only in `.env` 
 | 4 | Evaluation, stored runs, observability, feedback | ✅ Complete |
 | 5 | Hardening, audit, quotas, bounded agent, deployment, CI | ✅ Complete |
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for phase gates and deliverables.
+See `ROADMAP.md` in the external docs folder for phase gates and deliverables.

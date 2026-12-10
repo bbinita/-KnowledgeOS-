@@ -29,7 +29,7 @@ class DatasetError(Exception):
 
 
 def default_dataset_path() -> Path:
-    return Path(settings.PROJECT_ROOT) / "docs" / "evaluation" / "retrieval-dataset.json"
+    return Path(settings.BASE_DIR) / "apps" / "evaluation" / "data" / "retrieval-dataset.json"
 
 
 def dataset_file_name(path: str | Path | None = None) -> str:
