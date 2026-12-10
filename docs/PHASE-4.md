@@ -83,6 +83,20 @@ What this says:
 
 Average latency is inflated by free-tier rate limiting: the provider returned HTTP 429 on several calls and the OpenAI client retried with backoff. It is recorded honestly rather than trimmed out. It is not a latency benchmark.
 
+### Experiments
+
+The commands expose knobs rather than hiding them, but not every combination was swept for this report:
+
+| Experiment | Status |
+|---|---|
+| semantic vs hybrid vs keyword | Measured in the reported run |
+| Top-K | `--top-k` supported; one value (5) reported |
+| Chunk size and overlap | `--chunk-size`, `--overlap` supported; one value (1400/200) reported |
+| Embedding model | Requires a schema dimension change and full re-embedding; not compared |
+| Reranker | Not implemented; RRF is the baseline |
+
+A sweep should be run on the harder corpus described in the limitations before making claims about the best configuration.
+
 ---
 
 ## How the metrics are computed
