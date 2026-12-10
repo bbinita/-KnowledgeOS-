@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Use a glibc image for the build stage: the TypeScript native binary published
 # in the lockfile has no musl build, and Alpine would fail to resolve it.
-FROM node:22-slim AS build
+FROM node:25-slim AS build
 
 WORKDIR /app
 
