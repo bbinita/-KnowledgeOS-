@@ -13,6 +13,7 @@ class Conflict(APIException):
 
     status_code = status.HTTP_409_CONFLICT
     default_detail = "The request conflicts with existing data."
+    api_code = "conflict"
 
     def __init__(self, detail=None, extra: dict | None = None):
         super().__init__(detail)
@@ -28,6 +29,20 @@ class InvalidCredentials(APIException):
 
     status_code = status.HTTP_401_UNAUTHORIZED
     default_detail = "Invalid email or password."
+    api_code = "invalid_credentials"
+
+
+class ServiceUnavailable(APIException):
+    """HTTP 503 for a dependency the user can retry (e.g. the LLM provider)."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "The service is temporarily unavailable."
+    api_code = "service_unavailable"
+
+    def __init__(self, detail=None, *, api_code: str | None = None):
+        super().__init__(detail)
+        if api_code:
+            self.api_code = api_code
 
 
 def api_exception_handler(exc, context):
@@ -45,7 +60,10 @@ def api_exception_handler(exc, context):
         )
 
     data = response.data
-    payload: dict = {"code": "request_failed", "message": "Request failed."}
+    payload: dict = {
+        "code": getattr(exc, "api_code", "request_failed"),
+        "message": "Request failed.",
+    }
 
     if isinstance(data, dict) and set(data) == {"detail"}:
         payload["message"] = str(data["detail"])

@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
   ArrowRight,
   FileText,
   FolderOpen,
   HardDrive,
   Plus,
   Sparkles,
+  ThumbsUp,
+  TriangleAlert,
   UploadCloud,
 } from "lucide-react";
 import { useState } from "react";
@@ -62,7 +65,7 @@ export function DashboardPage() {
     <div>
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description="Create workspaces, keep your sources organized, and (from Phase 2) ask grounded questions across them."
+        description="Keep your sources organized, ask grounded questions, and review answer quality from stored runs."
         actions={
           <>
             <Button variant="secondary" onClick={() => navigate("/workspaces")}>
@@ -100,7 +103,7 @@ export function DashboardPage() {
                 {
                   step: "3",
                   title: "Ask grounded questions",
-                  text: "Semantic search and citations arrive in Phase 2.",
+                  text: "Hybrid search, citations and feedback.",
                 },
               ].map((item) => (
                 <div key={item.step} className="rounded-xl border border-border bg-surface-2/50 p-4">
@@ -150,6 +153,36 @@ export function DashboardPage() {
           />
         </div>
       )}
+
+      {data.workspace_count > 0 ? (
+        <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Questions · 7 days"
+            value={data.queries_7d}
+            hint="Grounded asks and chat turns"
+            icon={Activity}
+            tone="info"
+          />
+          <StatCard
+            label="Failed · 7 days"
+            value={data.failed_queries_7d}
+            hint={
+              data.queries_7d > 0
+                ? `${Math.round((data.failed_queries_7d / data.queries_7d) * 100)}% of all questions`
+                : "No failures recorded"
+            }
+            icon={TriangleAlert}
+            tone="warning"
+          />
+          <StatCard
+            label="Helpful votes · 7 days"
+            value={data.helpful_feedback_7d}
+            hint={`${data.not_helpful_feedback_7d} not-helpful votes`}
+            icon={ThumbsUp}
+            tone="success"
+          />
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card>

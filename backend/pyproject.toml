@@ -13,6 +13,11 @@ dependencies = [
     "pgvector>=0.3,<0.5",
     "celery>=5.5,<6.0",
     "redis>=5.2,<7.0",
+    "fastembed>=0.7,<0.8",
+    "openai>=1.100,<2.0",
+    "pymupdf>=1.26,<2.0",
+    "gunicorn>=23,<24",
+    "whitenoise>=6.8,<7.0",
 ]
 
 [dependency-groups]

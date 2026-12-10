@@ -1,0 +1,108 @@
+# KnowledgeOS production-like stack.
+#
+# Isolation notes:
+#   - Project name is knowledgeos-prod, so containers/volumes never collide with
+#     the development stack in docker-compose.yml.
+#   - PostgreSQL and Redis are not published to the host at all; only the
+#     frontend is bound to 127.0.0.1:8080.
+#   - TLS is expected to terminate in front of this stack. Set
+#     SECURE_SSL_REDIRECT=true and the cookie flags to true once HTTPS is in
+#     place. The defaults below keep local HTTP usable.
+#
+# Usage:
+#   cp .env.production.example .env.production
+#   docker compose -f docker-compose.prod.yml up -d --build
+
+name: knowledgeos-prod
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-knowledgeos}
+      POSTGRES_USER: ${POSTGRES_USER:-knowledgeos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - knowledgeos_prod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-knowledgeos} -d ${POSTGRES_DB:-knowledgeos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - knowledgeos_prod_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - .env.production
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DATABASE_URL: postgres://${POSTGRES_USER:-knowledgeos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-knowledgeos}
+      REDIS_URL: redis://redis:6379/0
+      CACHE_URL: redis://redis:6379/1
+    volumes:
+      - knowledgeos_prod_media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "2"]
+    env_file:
+      - .env.production
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DATABASE_URL: postgres://${POSTGRES_USER:-knowledgeos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-knowledgeos}
+      REDIS_URL: redis://redis:6379/0
+      CACHE_URL: redis://redis:6379/1
+      RUN_MIGRATIONS: "0"
+      RUN_COLLECTSTATIC: "0"
+    volumes:
+      - knowledgeos_prod_media:/app/media
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  knowledgeos_prod_pgdata:
+    name: knowledgeos_prod_pgdata
+  knowledgeos_prod_redisdata:
+    name: knowledgeos_prod_redisdata
+  knowledgeos_prod_media:
+    name: knowledgeos_prod_media

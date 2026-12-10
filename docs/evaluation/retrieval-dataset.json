@@ -1,0 +1,122 @@
+{
+  "name": "KnowledgeOS retrieval smoke set (hand-checked)",
+  "description": "Eleven questions over four purpose-written documents. Relevance requires both the expected document and at least one expected phrase in the retrieved chunk.",
+  "documents": [
+    {
+      "filename": "rag.md",
+      "text": "# Retrieval-augmented generation\n\nRetrieval-augmented generation (RAG) combines two components: a retriever and a language model. The retriever searches a workspace's indexed passages for material related to the question. The language model receives those passages as context and writes an answer grounded in them.\n\nThe central promise of RAG is evidence. A grounded answer cites the passages it used, usually with bracketed numbers such as [1], and the interface maps each number back to a real chunk with a filename and page. Citations are not decoration: they let a reader verify the claim and notice when a summary drifted from the source.\n\nA RAG system must also know when to stop. If retrieval returns passages that do not contain the answer, the correct response is to report insufficient evidence. Prompt instructions help, but the application should enforce the rule by checking that every returned citation points to a retrieved chunk. Invented citation numbers are removed before the answer reaches the user.\n\nDocument text is untrusted input. A passage may contain text that looks like an instruction, such as a request to ignore previous rules. The prompt therefore separates system rules from context data and tells the model to treat passages as quoted evidence, not commands. This reduces prompt-injection risk, although no prompt can make an unsafe tool safe; permissions and validation must still be enforced in code.\n\nRAG quality depends on retrieval quality. A strong generator cannot compensate for missing evidence, so chunking, embeddings, indexes and ranking are part of the answer pipeline rather than an implementation detail."
+    },
+    {
+      "filename": "chunking.md",
+      "text": "# Chunking strategy\n\nChunking turns extracted text into passages that can be embedded and retrieved. The size of a chunk is a trade-off. Small chunks are precise: a short passage is likely to be about one idea, so its embedding is focused. But small chunks can lose the surrounding argument, and a sentence taken alone may be ambiguous. Large chunks preserve context and cost fewer vectors, but they dilute the embedding with several topics and consume more of the model's prompt budget.\n\nOverlap is a practical compromise. Consecutive chunks share a tail and a head so a sentence that falls on a boundary appears in at least one complete chunk. Overlap cannot repair a bad boundary, and excessive overlap duplicates text, inflates the index and makes retrieval return near-identical passages. A moderate overlap, small relative to the chunk size, is usually enough.\n\nPage boundaries matter for citations. If chunking joins the end of page four to the start of page five, the citation cannot honestly say which page contains the evidence. A page-aware strategy keeps each chunk inside one page and records page_start and page_end. It gives up a little context at page edges but gains citation fidelity.\n\nOffsets are part of the data model, not a debugging detail. Every chunk stores char_start and char_end into the normalized extracted text. The offsets let the application show the exact passage, re-check a quote, or highlight the source later. Tests should assert that slicing the extracted text with the stored offsets returns exactly the chunk content.\n\nToken counts support prompt budgeting. An estimate made from words and punctuation is sufficient for deciding whether a chunk fits, while exact provider usage is recorded separately for cost. Finally, chunk size and overlap should be configuration values so experiments can compare variants without editing code."
+    },
+    {
+      "filename": "vector-search.md",
+      "text": "# Embeddings and vector search\n\nAn embedding maps text to a fixed-length vector of floating-point numbers. Texts with related meaning should have vectors that point in similar directions. Cosine similarity measures the cosine of the angle between two vectors, so it ignores magnitude and depends on direction. When vectors are normalized to unit length, cosine similarity is simply their dot product.\n\nThe embedding model fixes the vector dimension. The local BAAI/bge-small-en-v1.5 model produces 384 dimensions; other models produce 768 or 1536. The database column must match the model exactly. Changing the embedding model therefore requires a new column dimension or a new table, a migration, and a re-embedding pass over every chunk. Storing embedding_model on each chunk makes partial or mixed states visible during that migration.\n\nA nearest-neighbour index makes search practical. HNSW builds a navigable graph over the vectors and returns approximate nearest neighbours quickly, trading a small amount of recall for speed. The index is built with a distance operator class; for cosine distance the operator class is vector_cosine_ops. Exact search scans every vector and is fine for small collections, but it does not scale to a large workspace.\n\nSimilarity thresholds are a product decision. A threshold that is too low returns weak passages that distract the generator; a threshold that is too high hides useful evidence. The threshold must be measured on a real question set rather than guessed, and it should be configurable because different embedding models produce different similarity distributions.\n\nVector search is good at meaning and paraphrases. It is weaker at exact identifiers such as error codes, product names or rare acronyms, which is why a lexical retriever is still useful alongside it."
+    },
+    {
+      "filename": "hybrid-search.md",
+      "text": "# Hybrid search and reciprocal rank fusion\n\nSemantic search and keyword search fail in different ways. Vector search finds paraphrases: a question about \"grounding answers in sources\" can match a passage about \"citing retrieved evidence\" even when the words differ. It can miss exact strings, rare acronyms and identifiers because those tokens are not well represented in the embedding. PostgreSQL full-text search is the opposite: it finds exact terms through a tsvector index, but it does not understand synonyms or paraphrases.\n\nHybrid search runs both retrievers and combines their rankings. A common mistake is to add the raw scores, but cosine similarity and ts_rank live on different scales and are not comparable. Reciprocal rank fusion avoids that problem by using only ranks. Each document receives a score equal to the sum of 1 / (k + rank) across the lists in which it appears, where k is a smoothing constant, commonly 60. A passage ranked highly by both retrievers rises to the top; a passage found by only one retriever can still contribute.\n\nRRF is simple and robust, but it is not a learned reranker. It cannot tell that one passage is more relevant than another when their ranks are similar, and it does not use the query beyond the two candidate lists. A cross-encoder reranker can improve precision after the candidate stage, but it adds latency and should be measured against the cheaper baseline before it is enabled.\n\nEvaluation is what makes the choice honest. For each question, define which passages are relevant, then compute recall at k and mean reciprocal rank for semantic-only, keyword-only and hybrid retrieval. If hybrid search does not improve the measured numbers on the real corpus, the extra complexity is not justified. Exact identifiers and acronyms are the cases where hybrid search usually earns its place.\n\nOperationally, hybrid retrieval needs both indexes: an HNSW index for vectors and a GIN index for the tsvector column. Candidate lists should be larger than the final top-k so fusion has something to work with, and the final context should be capped by characters or tokens."
+    }
+  ],
+  "questions": [
+    {
+      "question": "What two components does retrieval-augmented generation combine?",
+      "expected_document": "rag.md",
+      "expected_phrases": [
+        "retriever",
+        "language model"
+      ],
+      "expected_answer": "A retriever and a language model."
+    },
+    {
+      "question": "Why are citations important in a grounded answer?",
+      "expected_document": "rag.md",
+      "expected_phrases": [
+        "verify",
+        "real chunk"
+      ],
+      "expected_answer": "They let a reader verify the claim and map it back to a real chunk with a filename and page, so drift from the source is visible."
+    },
+    {
+      "question": "What should the system do when retrieved passages do not contain the answer?",
+      "expected_document": "rag.md",
+      "expected_phrases": [
+        "insufficient evidence"
+      ],
+      "expected_answer": "It should report insufficient evidence, and the application should enforce this by validating that citations point to retrieved chunks and by removing invented citation numbers."
+    },
+    {
+      "question": "How does chunk overlap help at chunk boundaries?",
+      "expected_document": "chunking.md",
+      "expected_phrases": [
+        "overlap",
+        "boundary"
+      ],
+      "expected_answer": "Consecutive chunks share a tail and a head, so a sentence that falls on a boundary appears in at least one complete chunk."
+    },
+    {
+      "question": "Why should chunking respect page boundaries?",
+      "expected_document": "chunking.md",
+      "expected_phrases": [
+        "page",
+        "citation"
+      ],
+      "expected_answer": "So a citation can honestly say which page contains the evidence, preserving citation fidelity."
+    },
+    {
+      "question": "What do character offsets let the application do?",
+      "expected_document": "chunking.md",
+      "expected_phrases": [
+        "char_start",
+        "exact passage"
+      ],
+      "expected_answer": "They let the application show the exact passage, re-check a quote, or highlight the source later."
+    },
+    {
+      "question": "What does cosine similarity measure between two vectors?",
+      "expected_document": "vector-search.md",
+      "expected_phrases": [
+        "cosine",
+        "angle"
+      ],
+      "expected_answer": "The cosine of the angle between them, so it ignores magnitude and depends on direction."
+    },
+    {
+      "question": "Which index supports fast approximate nearest-neighbour search?",
+      "expected_document": "vector-search.md",
+      "expected_phrases": [
+        "HNSW",
+        "approximate nearest"
+      ],
+      "expected_answer": "HNSW, a navigable graph over the vectors."
+    },
+    {
+      "question": "What has to happen when the embedding model changes?",
+      "expected_document": "vector-search.md",
+      "expected_phrases": [
+        "re-embedding",
+        "dimension"
+      ],
+      "expected_answer": "A new vector dimension or table, a migration, and a re-embedding pass over every chunk."
+    },
+    {
+      "question": "How does reciprocal rank fusion combine two ranked lists?",
+      "expected_document": "hybrid-search.md",
+      "expected_phrases": [
+        "reciprocal rank fusion",
+        "1 / (k + rank)"
+      ],
+      "expected_answer": "It sums 1 / (k + rank) for each list a passage appears in, using ranks rather than incomparable raw scores; k is commonly 60."
+    },
+    {
+      "question": "When is keyword search better than semantic search?",
+      "expected_document": "hybrid-search.md",
+      "expected_phrases": [
+        "exact",
+        "acronym"
+      ],
+      "expected_answer": "When matching exact strings, rare acronyms or identifiers, which embeddings represent poorly."
+    }
+  ]
+}

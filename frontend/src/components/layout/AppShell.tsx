@@ -1,4 +1,4 @@
-import { LayoutDashboard, Library, LogOut, Menu, Settings, X } from "lucide-react";
+import { FlaskConical, LayoutDashboard, Library, LogOut, Menu, Settings, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
@@ -16,9 +16,18 @@ const navigation = [
 ];
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { user } = useAuth();
+  const items = user?.is_staff
+    ? [
+        ...navigation.slice(0, 2),
+        { to: "/quality", label: "Quality", icon: FlaskConical, end: false },
+        ...navigation.slice(2),
+      ]
+    : navigation;
+
   return (
     <nav className="space-y-1">
-      {navigation.map((item) => (
+      {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
@@ -89,7 +98,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           </button>
         </div>
         <div className="mt-1 hidden items-center justify-between px-2 lg:flex">
-          <span className="text-[11px] text-muted/70">KnowledgeOS · Phase 1</span>
+          <span className="text-[11px] text-muted/70">KnowledgeOS · Phase 5</span>
           <ThemeToggle />
         </div>
       </div>

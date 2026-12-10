@@ -8,7 +8,12 @@ pytestmark = pytest.mark.django_db
 def test_health(api_client):
     response = api_client.get("/api/v1/health/")
     assert response.status_code == 200
-    assert response.data == {"status": "ok", "database": "ok", "version": "0.1.0"}
+    assert response.data == {
+        "status": "ok",
+        "database": "ok",
+        "cache": "ok",
+        "version": "0.1.0",
+    }
 
 
 def test_dashboard_counts_real_rows(auth_client, workspace, other_workspace, text_file, pdf_file):

@@ -14,9 +14,11 @@ Verified: 35 backend tests, lint clean, production frontend build, live HTTP smo
 
 ---
 
-## Phase 2 — Document intelligence and RAG foundation
+## Phase 2 — Document intelligence and RAG foundation (complete)
 
 **Deliverable:** upload a document, ask a question, receive a grounded answer with citations that point to real passages.
+
+Verified: 80 backend tests, lint clean, production frontend build, real local embeddings, live Groq end-to-end answer, retrieval metrics on a hand-checked dataset. See [PHASE-2.md](PHASE-2.md) and [RAG.md](RAG.md).
 
 ### Ingestion
 
@@ -48,9 +50,11 @@ Verified: 35 backend tests, lint clean, production frontend build, live HTTP smo
 
 **Gate:** retrieval and answer quality measured on a small hand-checked set before Phase 3; no invented citations in tests.
 
+**Result:** retrieval metrics are stored for a small hand-checked set, and citation provenance is enforced in code and tests. Answer quality at this gate was spot-checked on a live provider run; Phase 4 later added stored judge-based evaluation. The set (4 documents, 11 questions) is a regression check, not a quality benchmark.
+
 ---
 
-## Phase 3 — Research capabilities
+## Phase 3 — Research capabilities (complete)
 
 **Deliverable:** a research assistant, not just a document chatbot.
 
@@ -61,13 +65,17 @@ Verified: 35 backend tests, lint clean, production frontend build, live HTTP smo
 - Study tools: questions, flashcards, concept explanations, definitions, glossary.
 - Frontend: chat interface with clickable citations, passage inspection, research tools pages.
 
-**Gate:** follow-up context and multi-document comparisons verified with real documents; no unbounded history sent to the model.
+Verified: 100 backend tests, lint clean, production frontend build, live Groq conversation/brief/report runs, all seven report sections populated, invented markers removed in tests. See [PHASE-3.md](PHASE-3.md) and [RESEARCH.md](RESEARCH.md).
+
+**Gate:** follow-up context and multi-document comparisons verified with real documents; no unbounded history sent to the model. **Result:** met. Context is capped by both message count and characters, long inputs are processed in bounded batches, and every marker is validated against the passages actually sent.
 
 ---
 
-## Phase 4 — Evaluation, quality and observability
+## Phase 4 — Evaluation, quality and observability (complete)
 
 **Deliverable:** evidence that the system is good, and visibility into when it is not.
+
+Verified: stored evaluation run `e2e734db-72ff-45ba-a362-af57a05ace42` (11 questions, 4 documents), full backend suite, lint clean, production frontend build, staff-only quality page, live feedback controls and analytics. See [PHASE-4.md](PHASE-4.md).
 
 - Manually verified evaluation dataset (questions, expected answers, relevant passages, expected retrievals).
 - Retrieval metrics: Precision@K, Recall@K, MRR.
@@ -77,13 +85,15 @@ Verified: 35 backend tests, lint clean, production frontend build, live HTTP smo
 - Observability dashboard: questions, latency split (retrieval vs generation), tokens, cost, error rates, failed jobs, feedback.
 - Feedback: helpful/not helpful, wrong answer, wrong citation, missing information.
 
-**Gate:** reported numbers come from stored runs; no fabricated metrics.
+**Gate:** reported numbers come from stored runs; no fabricated metrics. **Result:** met. The reported run is immutable, per-question traces and judge output are stored, and the docs state the set's limits instead of presenting it as a benchmark.
 
 ---
 
-## Phase 5 — Production readiness and advanced features
+## Phase 5 — Production readiness and advanced features (complete)
 
 **Deliverable:** deployable, hardened, documented portfolio application.
+
+Verified: full backend suite, migration check, ruff clean, production frontend build, CI workflow, isolated production compose stack with healthchecks, audit trail, quotas, throttles, bounded agent UI/API, and backup script. See [PHASE-5.md](PHASE-5.md).
 
 - Security: rate limiting, secure file handling, prompt-injection defenses (documents cannot override system rules or permissions), audit logging, dependency review.
 - Reliability: job retries/backoff, constraints, health checks, backups, automated tests in CI.
@@ -92,7 +102,7 @@ Verified: 35 backend tests, lint clean, production frontend build, live HTTP smo
 - Deployment: Docker images for backend/worker/frontend, environment configuration, persistent storage, migrations, monitoring.
 - Portfolio artifacts: README, architecture and RAG diagrams, ER diagram, API docs, evaluation results, screenshots, demo video, known limitations.
 
-**Gate:** deployed URL, reproducible deployment steps, no secrets in the repository.
+**Gate:** deployed URL, reproducible deployment steps, no secrets in the repository. **Result:** deployment steps are reproducible and secrets are git-ignored, but no public URL/TLS certificate is included; that is documented as a remaining infrastructure step, not claimed as done.
 
 ---
 

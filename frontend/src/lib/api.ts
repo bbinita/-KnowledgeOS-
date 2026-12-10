@@ -1,9 +1,22 @@
 import type {
+  AgentRun,
+  AuditEventItem,
+  Conversation,
+  ConversationTurn,
   DashboardData,
+  DocumentBrief,
   DocumentItem,
+  EvaluationRun,
+  FeedbackPayload,
+  MessageList,
+  MyFeedback,
   Paginated,
+  RagAnswer,
+  ResearchReport,
+  RetrievalMode,
   User,
   Workspace,
+  WorkspaceAnalytics,
 } from "@/types";
 
 const API_BASE = "/api/v1";
@@ -136,14 +149,14 @@ export const api = {
 
   documents: (
     workspaceId: string,
-    params: { page?: number; search?: string; status?: string } = {},
+    params: { page?: number; search?: string; status?: string; pageSize?: number } = {},
   ) =>
     request<Paginated<DocumentItem>>(
       `/workspaces/${workspaceId}/documents/${queryString({
         page: params.page,
         search: params.search,
         status: params.status,
-        page_size: 10,
+        page_size: params.pageSize ?? 10,
       })}`,
     ),
 
@@ -151,6 +164,148 @@ export const api = {
     request<void>(`/documents/${id}/`, { method: "DELETE" }),
 
   downloadUrl: (id: string) => `${API_BASE}/documents/${id}/download/`,
+
+  ask: (
+    workspaceId: string,
+    data: {
+      question: string;
+      retrieval_mode?: RetrievalMode;
+      top_k?: number;
+    },
+  ) =>
+    request<RagAnswer>(`/workspaces/${workspaceId}/ask/`, {
+      method: "POST",
+      body: data,
+    }),
+
+  queries: (workspaceId: string) =>
+    request<Paginated<RagAnswer>>(
+      `/workspaces/${workspaceId}/queries/?page_size=8`,
+    ),
+
+  conversations: (workspaceId: string) =>
+    request<Paginated<Conversation>>(
+      `/workspaces/${workspaceId}/conversations/?page_size=100`,
+    ),
+
+  createConversation: (workspaceId: string, data: { title?: string } = {}) =>
+    request<Conversation>(`/workspaces/${workspaceId}/conversations/`, {
+      method: "POST",
+      body: data,
+    }),
+
+  renameConversation: (workspaceId: string, conversationId: string, title: string) =>
+    request<Conversation>(
+      `/workspaces/${workspaceId}/conversations/${conversationId}/`,
+      { method: "PATCH", body: { title } },
+    ),
+
+  deleteConversation: (workspaceId: string, conversationId: string) =>
+    request<void>(`/workspaces/${workspaceId}/conversations/${conversationId}/`, {
+      method: "DELETE",
+    }),
+
+  messages: (workspaceId: string, conversationId: string) =>
+    request<MessageList>(
+      `/workspaces/${workspaceId}/conversations/${conversationId}/messages/`,
+    ),
+
+  sendMessage: (
+    workspaceId: string,
+    conversationId: string,
+    data: { question: string; retrieval_mode?: RetrievalMode; top_k?: number },
+  ) =>
+    request<ConversationTurn>(
+      `/workspaces/${workspaceId}/conversations/${conversationId}/messages/`,
+      { method: "POST", body: data },
+    ),
+
+  briefs: (workspaceId: string) =>
+    request<Paginated<DocumentBrief>>(`/workspaces/${workspaceId}/briefs/?page_size=100`),
+
+  brief: (workspaceId: string, documentId: string) =>
+    request<DocumentBrief>(
+      `/workspaces/${workspaceId}/documents/${documentId}/brief/`,
+    ),
+
+  generateBrief: (workspaceId: string, documentId: string) =>
+    request<DocumentBrief>(
+      `/workspaces/${workspaceId}/documents/${documentId}/brief/`,
+      { method: "POST" },
+    ),
+
+  reports: (workspaceId: string) =>
+    request<Paginated<ResearchReport>>(
+      `/workspaces/${workspaceId}/reports/?page_size=100`,
+    ),
+
+  report: (workspaceId: string, reportId: string) =>
+    request<ResearchReport>(`/workspaces/${workspaceId}/reports/${reportId}/`),
+
+  createReport: (
+    workspaceId: string,
+    data: { title: string; focus?: string; document_ids: string[] },
+  ) =>
+    request<ResearchReport>(`/workspaces/${workspaceId}/reports/`, {
+      method: "POST",
+      body: data,
+    }),
+
+  deleteReport: (workspaceId: string, reportId: string) =>
+    request<void>(`/workspaces/${workspaceId}/reports/${reportId}/`, {
+      method: "DELETE",
+    }),
+
+  queryFeedback: (
+    workspaceId: string,
+    queryId: string,
+    data: FeedbackPayload,
+  ) =>
+    request<MyFeedback>(
+      `/workspaces/${workspaceId}/queries/${queryId}/feedback/`,
+      { method: "POST", body: data },
+    ),
+
+  messageFeedback: (
+    workspaceId: string,
+    messageId: string,
+    data: FeedbackPayload,
+  ) =>
+    request<MyFeedback>(
+      `/workspaces/${workspaceId}/messages/${messageId}/feedback/`,
+      { method: "POST", body: data },
+    ),
+
+  analytics: (workspaceId: string, days = 30) =>
+    request<WorkspaceAnalytics>(
+      `/workspaces/${workspaceId}/analytics/${queryString({ days })}`,
+    ),
+
+  auditEvents: (workspaceId: string) =>
+    request<Paginated<AuditEventItem>>(
+      `/workspaces/${workspaceId}/audit/?page_size=50`,
+    ),
+
+  agentRuns: (workspaceId: string) =>
+    request<Paginated<AgentRun>>(`/workspaces/${workspaceId}/agent/?page_size=50`),
+
+  runAgent: (
+    workspaceId: string,
+    data: { question: string; max_queries?: number },
+  ) =>
+    request<AgentRun>(`/workspaces/${workspaceId}/agent/run/`, {
+      method: "POST",
+      body: data,
+    }),
+
+  agentRun: (workspaceId: string, runId: string) =>
+    request<AgentRun>(`/workspaces/${workspaceId}/agent/${runId}/`),
+
+  evaluationRuns: () =>
+    request<Paginated<EvaluationRun>>("/evaluation/runs/?page_size=20"),
+
+  evaluationRun: (runId: string) =>
+    request<EvaluationRun>(`/evaluation/runs/${runId}/`),
 };
 
 /**
